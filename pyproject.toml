@@ -1,0 +1,19 @@
+[project]
+name = "control-carga"
+version = "0.1.0"
+description = "Extrae información del Excel de control de carga del Sistema Estado Verde."
+authors = [
+    { "name" = "Nicolás Miranda Colivoro", "email" = "nicolas.miranda@slepllanquihue.cl" }
+]
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "openpyxl>=3.1.5",
+]
+
+[project.scripts]
+control-carga = "control_carga:main"
+
+[build-system]
+requires = ["uv_build>=0.13.16,<0.14.0"]
+build-backend = "uv_build"
