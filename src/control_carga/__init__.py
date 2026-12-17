@@ -22,7 +22,7 @@ def get_parser() -> argparse.ArgumentParser:
         "--units", help="Solo imprime las unidades en estado verde", action="store_true"
     )
 
-    parser.add_argument("-v", "--version", action="version")
+    parser.add_argument("-v", "--version", action="version", version=VERSION)
 
     return parser
 
