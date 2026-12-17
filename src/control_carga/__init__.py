@@ -2,10 +2,15 @@ import argparse
 import datetime as dt
 
 import openpyxl as xl
+from rich.console import Console
+from rich.table import Table
 
 from control_carga import reader
 
 VERSION = "0.1.0"
+
+console = Console()
+print = console.print
 
 
 def get_parser() -> argparse.ArgumentParser:
@@ -44,20 +49,22 @@ def main() -> int:
     now = dt.datetime.now()
     print("Fecha: {}".format(now.strftime("%d-%m-%Y")))
 
-    for unit in ee_units.values():
-        if not unit.ee_included:
-            continue
+    table = Table(title="Unidades Pendientes Energía Estado Verde", show_lines=True)
 
-        if unit.ee_reported_months == 12:
+    table.add_column("ID", justify="right")
+    table.add_column("Nombre")
+    table.add_column("Dirección")
+    table.add_column("Meses Pendientes")
+    table.add_column("Total Meses Reportados", justify="center")
+
+    for unit in ee_units.values():
+        if not unit.ee_included or unit.ee_reported_months == 12:
             continue
 
         id = unit.id
         name = unit.name
         address = unit.address
-
-        print(f"=== [{id:>5}] {name} ===")
-        print(f"Dirección: {address}")
-        print("Faltan: ", end="")
+        reported_count = unit.ee_reported_months
 
         loaded_months = unit.ee_loaded_months
 
@@ -65,8 +72,16 @@ def main() -> int:
             print("Ha ocurrido un error. (loaded_months = None)")
             return 1
 
+        buffer = ""
         for month, val in loaded_months:
             if not val:
-                print(month, end=", ")
-        print()
+                buffer += month + ", "
+
+        if buffer != "":
+            buffer = buffer[:-2]
+
+        table.add_row(str(id), name, address, buffer, str(reported_count))
+
+    print(table)
+
     return 0
