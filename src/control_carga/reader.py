@@ -1,3 +1,4 @@
+import datetime as dt
 from dataclasses import dataclass
 
 from openpyxl import Workbook
@@ -80,3 +81,9 @@ def get_ee_units(wb: Workbook) -> dict[int, BaseUnit]:
         unit.ee_loaded_months = loaded_months
 
     return units
+
+
+def get_report_date(wb: Workbook) -> dt.datetime:
+    ws = wb["Resumen"]
+    raw = ws["C2"].value
+    return raw

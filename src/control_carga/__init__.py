@@ -1,9 +1,12 @@
 import argparse
-import datetime as dt
+from pathlib import Path
+from typing import Any
 
 import openpyxl as xl
+from openpyxl.cell.cell import Cell
+from openpyxl.styles import Alignment, Font
+from openpyxl.worksheet.worksheet import Worksheet
 from rich.console import Console
-from rich.table import Table
 
 from control_carga import reader
 
@@ -11,6 +14,9 @@ VERSION = "0.1.0"
 
 console = Console()
 print = console.print
+
+error_console = Console(stderr=True, style="red")
+eprint = error_console.print
 
 
 def get_parser() -> argparse.ArgumentParser:
@@ -22,17 +28,32 @@ def get_parser() -> argparse.ArgumentParser:
         "--units", help="Solo imprime las unidades en estado verde", action="store_true"
     )
 
+    parser.add_argument(
+        "-o", "--output", help="Archivo de salida del reporte.", default=None, type=Path
+    )
+
     parser.add_argument("-v", "--version", action="version", version=VERSION)
 
     return parser
 
 
+def cell_bold_font(cell: Cell, value: Any) -> Cell:
+    cell.font = Font(bold=True)
+    cell.value = value
+    return cell
+
+
 def main() -> int:
     parser = get_parser()
     parsed_args = parser.parse_args()
-    file = parsed_args.archivo
+    src_path = Path(parsed_args.archivo)
 
-    wb = xl.open(file)
+    if parsed_args.output is None:
+        out_path = None
+    else:
+        out_path = Path(parsed_args.output)
+
+    wb = xl.open(src_path)
 
     if parsed_args.units:
         units = reader.get_units(wb)
@@ -45,18 +66,27 @@ def main() -> int:
         return 0
 
     ee_units = reader.get_ee_units(wb)
+    report_date = reader.get_report_date(wb)
 
-    now = dt.datetime.now()
-    print("Fecha: {}".format(now.strftime("%d-%m-%Y")))
+    output_wb = xl.Workbook()
+    ws: Worksheet = output_wb.create_sheet("Resumen", 0)
+    ws.title = "Resumen"
 
-    table = Table(title="Unidades Pendientes Energía Estado Verde", show_lines=True)
+    cell_bold_font(ws["A1"], "Unidades Pendientes Energía Estado Verde")
+    cell_ee_date: Cell = cell_bold_font(ws["A2"], "Fecha").offset(column=1)
 
-    table.add_column("ID", justify="right")
-    table.add_column("Nombre")
-    table.add_column("Dirección")
-    table.add_column("Meses Pendientes")
-    table.add_column("Total Meses Reportados", justify="center")
+    cell_ee_date.number_format = "dd-mm-yyyy"
+    cell_ee_date.value = report_date
 
+    cols = ("ID", "Nombre", "Dirección", "Meses Pendientes", "Meses Reportados")
+
+    for i, header in enumerate(cols, 1):
+        cell_bold_font(ws.cell(4, i), header)
+
+    ws.merge_cells(start_row=1, end_row=1, start_column=1, end_column=len(cols))
+
+    initial_pos = 5
+    counter = 0 + initial_pos
     for unit in ee_units.values():
         if not unit.ee_included or unit.ee_reported_months == 12:
             continue
@@ -69,7 +99,7 @@ def main() -> int:
         loaded_months = unit.ee_loaded_months
 
         if loaded_months is None:
-            print("Ha ocurrido un error. (loaded_months = None)")
+            eprint("Ha ocurrido un error. (loaded_months = None)")
             return 1
 
         buffer = ""
@@ -80,8 +110,31 @@ def main() -> int:
         if buffer != "":
             buffer = buffer[:-2]
 
-        table.add_row(str(id), name, address, buffer, str(reported_count))
+        ws.cell(counter, 1).value = id
+        ws.cell(counter, 2).value = name
+        ws.cell(counter, 3).value = address
+        ws.cell(counter, 4).value = buffer
+        ws.cell(counter, 5).value = reported_count
 
-    print(table)
+        counter += 1
+
+    counter = counter - initial_pos
+
+    total_cell = ws.cell(counter + initial_pos, len(cols) - 1)
+    total_cell.font = Font(bold=True)
+    total_cell.alignment = Alignment("right")
+    total_cell.value = "TOTAL CONTEO"
+    total_cell.offset(column=1).value = counter
+
+    console.rule("RESUMEN CONTROL DE CARGA ENERGÉTICO - SISTEMA ESTADO VERDE")
+
+    print("Fecha del reporte   : {}".format(report_date.strftime("%A, %d-%m-%Y")))
+    print(f"Unidades pendientes : {counter}")
+
+    if out_path is None:
+        str_date = report_date.strftime("%Y-%m-%d")
+        out_path = src_path.with_name(f"{str_date} Resumen Control de Carga.xlsx")
+
+    output_wb.save(out_path)
 
     return 0
