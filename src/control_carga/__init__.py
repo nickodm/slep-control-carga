@@ -101,7 +101,7 @@ def main() -> int:
                 return 1
 
         case "read":
-            src_path = Path(parsed_args.archivo)
+            src_path = Path(parsed_args.source)
 
             if parsed_args.output is None:
                 out_path = None
