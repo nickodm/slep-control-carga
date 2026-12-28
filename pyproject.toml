@@ -1,6 +1,6 @@
 [project]
 name = "control-carga"
-version = "0.1.0"
+version = "0.2.0"
 description = "Extrae información del Excel de control de carga del Sistema Estado Verde."
 authors = [
     { "name" = "Nicolás Miranda Colivoro", "email" = "nicolas.miranda@slepllanquihue.cl" }
