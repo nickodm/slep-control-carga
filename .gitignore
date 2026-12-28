@@ -11,3 +11,6 @@ wheels/
 
 # Example files
 *.xlsx
+
+# LibreOffice lock files
+.~lock.*
